@@ -132,12 +132,11 @@ function createFlakyEscapeModel() {
 
 test('unstable escaping in the serializer never leaks into the file', () => {
   const model = createFlakyEscapeModel();
-  let nodes = model.load('See [[Start Here|link]].\n');
+  model.load('See [[Start Here|link]].\n');
   let typed = 'See [[Start Here|link]].';
   for (const character of ' Hello') {
     typed += character;
-    nodes = [node('block', typed)];
-    model.applyNodes(nodes);
+    model.applyNodes([node('block', typed)]);
   }
   assert.equal(model.text, 'See [[Start Here|link]]. Hello\n');
 });

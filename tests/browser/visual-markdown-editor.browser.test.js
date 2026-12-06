@@ -152,15 +152,23 @@ describe('VisualMarkdownEditor', () => {
   it('adding and leaving a list item keeps the list markers', async () => {
     const source = '# T\n\n- one\n- two\n\nAfter\n';
     const { editor, ytext } = await mountEditor(source);
-    await userEvent.click(editor.view.dom.querySelectorAll('li')[1]);
-    const end = endOfFirstTextblock(editor.view.state.doc, 1);
-    const listEnd = end + editor.view.state.doc.child(1).lastChild.textContent.length
-      - editor.view.state.doc.child(1).firstChild.textContent.length
-      + editor.view.state.doc.child(1).firstChild.nodeSize;
+    let afterTwo = -1;
+    editor.view.state.doc.descendants((node, pos) => {
+      if (node.isText && node.text === 'two') {
+        afterTwo = pos + node.nodeSize;
+      }
+    });
+    editor.view.focus();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     editor.view.dispatch(editor.view.state.tr.setSelection(
-      editor.view.state.selection.constructor.near(editor.view.state.doc.resolve(listEnd)),
+      editor.view.state.selection.constructor.near(editor.view.state.doc.resolve(afterTwo)),
     ));
-    await userEvent.keyboard('{Enter}three');
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(editor.view.state.selection.from).toBe(afterTwo);
+    await userEvent.keyboard('{Enter}');
+    // Milkdown places the cursor in the new item on the next frame; people never type faster.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await userEvent.keyboard('three');
     expect(ytext.toString()).toBe('# T\n\n- one\n- two\n- three\n\nAfter\n');
   });
 
