@@ -3,7 +3,15 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   optimizeDeps: {
-    include: ['@lezer/highlight'],
+    include: [
+      '@lezer/highlight',
+      '@milkdown/crepe',
+      '@milkdown/kit/core',
+      '@milkdown/kit/preset/commonmark',
+      '@milkdown/kit/prose/state',
+      '@milkdown/kit/utils',
+      'diff-match-patch',
+    ],
   },
   test: {
     browser: {
