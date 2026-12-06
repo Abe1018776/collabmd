@@ -137,6 +137,33 @@ describe('VisualMarkdownEditor', () => {
     expect(ytext.toString()).toBe('# Title\n\nHello world\n\n- [ ] task\n');
   });
 
+  it('typing key by key after a wiki link keeps the link text unescaped', async () => {
+    const source = '# T\n\nSee [[Start Here - All Projects|link]].\n\n- one\n- two\n';
+    const { editor, ytext } = await mountEditor(source);
+    await userEvent.click(editor.view.dom.querySelector('p'));
+    const end = endOfFirstTextblock(editor.view.state.doc, 1);
+    editor.view.dispatch(editor.view.state.tr.setSelection(
+      editor.view.state.selection.constructor.near(editor.view.state.doc.resolve(end)),
+    ));
+    await userEvent.keyboard(' Hello from Page view');
+    expect(ytext.toString()).toBe(source.replace('link]].', 'link]]. Hello from Page view'));
+  });
+
+  it('adding and leaving a list item keeps the list markers', async () => {
+    const source = '# T\n\n- one\n- two\n\nAfter\n';
+    const { editor, ytext } = await mountEditor(source);
+    await userEvent.click(editor.view.dom.querySelectorAll('li')[1]);
+    const end = endOfFirstTextblock(editor.view.state.doc, 1);
+    const listEnd = end + editor.view.state.doc.child(1).lastChild.textContent.length
+      - editor.view.state.doc.child(1).firstChild.textContent.length
+      + editor.view.state.doc.child(1).firstChild.nodeSize;
+    editor.view.dispatch(editor.view.state.tr.setSelection(
+      editor.view.state.selection.constructor.near(editor.view.state.doc.resolve(listEnd)),
+    ));
+    await userEvent.keyboard('{Enter}three');
+    expect(ytext.toString()).toBe('# T\n\n- one\n- two\n- three\n\nAfter\n');
+  });
+
   it('formatting a word stays inside its block', async () => {
     const { editor, ytext } = await mountEditor('Alpha beta gamma\n\n* keep *this*\n');
     const { view } = editor;
@@ -195,7 +222,9 @@ describe('VisualMarkdownEditor', () => {
           continue;
         }
         const before = ytext.toString();
-        typeAt(editor, pos, marker);
+        // Two separate edits, like two keystrokes: the second starts from already-patched text.
+        typeAt(editor, pos, marker.slice(0, 2));
+        typeAt(editor, pos + 2, marker.slice(2));
         const change = computeTextChange(before, ytext.toString());
         if (!change || change.insert !== marker || change.to !== change.from) {
           problems.push(`${path} block ${index} (${node.type.name}): ${JSON.stringify(change)}`);

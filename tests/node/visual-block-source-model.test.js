@@ -6,7 +6,9 @@ import { VisualBlockSourceModel } from '../../src/client/domain/visual-block-sou
 // Fake editor nodes: a canonicalising serializer that rewrites `*em*` to `_em_` and `-` bullets
 // to `*`, the kind of normalisation real Markdown serializers do.
 function node(type, text) {
-  return { text, type };
+  // textContent: the visible text, without Markdown markers or escapes.
+  const textContent = text.replace(/^[-*] /gmu, '').replace(/[*_\\]/gu, '');
+  return { text, textContent, type };
 }
 
 function canonical(text) {
@@ -113,4 +115,37 @@ test('reconcileText reuses nodes whose source is unchanged', () => {
   assert.equal(next.length, 4);
   assert.equal(model.text, 'one\n\ntwo (agent)\n\nthree\n\nfour\n');
   assert.equal(model.applyNodes(next), model.text);
+});
+
+// A serializer that escapes [[ only sometimes, like remark does depending on context.
+function createFlakyEscapeModel() {
+  let calls = 0;
+  return new VisualBlockSourceModel({
+    createRawNode: ({ kind, source }) => node(`raw:${kind}`, source),
+    parseBlock: (text) => [node('block', text.replace(/\\\[/gu, '['))],
+    serializeNode: (value) => {
+      calls += 1;
+      return calls % 2 === 0 ? value.text.replace(/\[\[/gu, '\\[\\[') : value.text;
+    },
+  });
+}
+
+test('unstable escaping in the serializer never leaks into the file', () => {
+  const model = createFlakyEscapeModel();
+  let nodes = model.load('See [[Start Here|link]].\n');
+  let typed = 'See [[Start Here|link]].';
+  for (const character of ' Hello') {
+    typed += character;
+    nodes = [node('block', typed)];
+    model.applyNodes(nodes);
+  }
+  assert.equal(model.text, 'See [[Start Here|link]]. Hello\n');
+});
+
+test('an edit is mapped onto the original text even when its markers differ', () => {
+  const model = createModel();
+  const nodes = model.load('Start *a* middle *b* end\n');
+  assert.equal(model.applyNodes(edit(nodes, 0, 'Start _a_ middle _b_ end!')), 'Start *a* middle *b* end!\n');
+  const reloaded = model.load('Start *a* middle *b* end\n');
+  assert.equal(model.applyNodes(edit(reloaded, 0, 'Start _a_ big middle _b_ end')), 'Start *a* big middle *b* end\n');
 });

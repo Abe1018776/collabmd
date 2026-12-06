@@ -1,7 +1,13 @@
 import { Crepe } from '@milkdown/crepe';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/frame.css';
-import { editorViewCtx, parserCtx, schemaCtx, serializerCtx } from '@milkdown/kit/core';
+import {
+  editorViewCtx,
+  parserCtx,
+  remarkStringifyOptionsCtx,
+  schemaCtx,
+  serializerCtx,
+} from '@milkdown/kit/core';
 import { linkSchema } from '@milkdown/kit/preset/commonmark';
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';
 import { $node, $prose } from '@milkdown/kit/utils';
@@ -146,6 +152,10 @@ export class VisualMarkdownEditor {
       onOpenWikiLink: (target) => this.onOpenWikiLink(target),
     }));
     this.crepe.editor.use(rawBlockNode).use(nonInclusiveLink).use(wikiLinkPlugin).use(bridgePlugin);
+    // New list items use "-" like most Markdown files (remark's default is "*").
+    this.crepe.editor.config((ctx) => {
+      ctx.update(remarkStringifyOptionsCtx, (options) => ({ ...options, bullet: '-' }));
+    });
     await this.crepe.create();
     if (this.destroyed) {
       await this.crepe.destroy();
@@ -294,7 +304,7 @@ export class VisualMarkdownEditor {
       docNodes[index] !== undefined
       && docNodes[index] !== value
       && value.type.name !== RAW_BLOCK_NODE
-      && this.model.serializeNode(docNodes[index]) !== this.model.canonicalOf(value)
+      && this.model.canonicalOf(docNodes[index]) !== this.model.canonicalOf(value)
     ));
     if (unstable.length > 0) {
       // e.g. a table with ragged rows that the table plugin would "fix" on load.

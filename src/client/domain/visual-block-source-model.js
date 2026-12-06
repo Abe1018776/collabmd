@@ -4,11 +4,15 @@ import { segmentMarkdown } from './markdown-block-segmenter.js';
 
 const BLANK_LINE_SEPARATOR = '\n\n';
 
-function createPatcher() {
-  const patcher = new DiffMatchPatch();
-  patcher.Match_Threshold = 0.3;
-  patcher.Patch_DeleteThreshold = 0.3;
-  return patcher;
+/**
+ * Serializers escape punctuation and encode edge spaces inconsistently (remark escapes `[[`
+ * in some contexts but not others). Comparing and diffing in this form keeps that noise out
+ * of the file; it is never written.
+ */
+export function normalizeCanonicalMarkdown(text) {
+  return String(text)
+    .replace(/\\([!-/:-@[-`{-~])/gu, '$1')
+    .replace(/&#x20;/gu, ' ');
 }
 
 /** Longest common subsequence of two string arrays, as [leftIndex, rightIndex] pairs. */
@@ -45,15 +49,17 @@ function alignByText(left, right) {
  * a changed document back into text while preserving the exact bytes of untouched blocks.
  *
  * Nodes are opaque: the model only relies on object identity plus the injected
- * `parseBlock(text) -> node[]`, `serializeNode(node) -> text` and
- * `createRawNode({ kind, source }) -> node` adapters.
+ * `parseBlock(text) -> node[]`, `serializeNode(node) -> text`,
+ * `createRawNode({ kind, source }) -> node` and `nodeText(node) -> text` adapters.
  */
 export class VisualBlockSourceModel {
-  constructor({ createRawNode, parseBlock, serializeNode }) {
+  constructor({ createRawNode, nodeText = (value) => value.textContent, parseBlock, serializeNode }) {
     this.createRawNode = createRawNode;
+    this.nodeText = nodeText;
     this.parseBlock = parseBlock;
     this.serializeNode = serializeNode;
-    this.patcher = createPatcher();
+    this.differ = new DiffMatchPatch();
+    this.differ.Diff_Timeout = 0.2;
     this.info = new Map();
     this.nodes = [];
     this.lead = '';
@@ -121,13 +127,14 @@ export class VisualBlockSourceModel {
     return this.createRawNode({ kind: block.raw ? block.kind : 'unparsed', source: block.text });
   }
 
+  /** Normalized serialization, used only for comparing and diffing blocks. */
   canonicalOf(value) {
     const entry = this.info.get(value);
     if (entry) {
-      entry.canonical ??= this.serializeNode(value);
+      entry.canonical ??= normalizeCanonicalMarkdown(this.serializeNode(value));
       return entry.canonical;
     }
-    return this.serializeNode(value);
+    return normalizeCanonicalMarkdown(this.serializeNode(value));
   }
 
   /** Local edit: returns the new Markdown text for the editor's current top-level nodes. */
@@ -155,7 +162,8 @@ export class VisualBlockSourceModel {
     // origin: new node -> old node it replaces; resolved: new node -> its Markdown text.
     const origin = new Map();
     const resolved = new Map();
-    const newCanonical = newMiddle.map((value) => this.serializeNode(value));
+    const newSerialized = newMiddle.map((value) => this.serializeNode(value));
+    const newCanonical = newSerialized.map(normalizeCanonicalMarkdown);
     const oldCanonical = oldMiddle.map((value) => this.canonicalOf(value));
     const matches = alignByText(oldCanonical, newCanonical);
 
@@ -166,9 +174,15 @@ export class VisualBlockSourceModel {
         const value = newMiddle[newIndex];
         if (oldIndex < oldEnd) {
           origin.set(value, oldMiddle[oldIndex]);
-          resolved.set(value, this.patchThrough(oldMiddle[oldIndex], oldCanonical[oldIndex], newCanonical[newIndex]));
+          resolved.set(value, this.patchThrough({
+            newCanonical: newCanonical[newIndex],
+            newNode: value,
+            newSerialized: newSerialized[newIndex],
+            oldCanonical: oldCanonical[oldIndex],
+            oldNode: oldMiddle[oldIndex],
+          }));
         } else {
-          resolved.set(value, newCanonical[newIndex]);
+          resolved.set(value, newSerialized[newIndex]);
         }
       }
     };
@@ -258,21 +272,50 @@ export class VisualBlockSourceModel {
     return -1;
   }
 
-  /** Applies the canonical old→new change onto the original source; verified, else canonical. */
-  patchThrough(oldNode, oldCanonical, newCanonical) {
-    const original = this.info.get(oldNode)?.text ?? oldCanonical;
-    if (original === oldCanonical || oldCanonical === newCanonical) {
-      return oldCanonical === newCanonical ? original : newCanonical;
+  /**
+   * Applies the user's change (canonical old → new) onto the block's original source, so its
+   * markers, escapes and spacing survive. Verified by re-parsing; else the serialized block.
+   */
+  patchThrough({ newCanonical, newNode, newSerialized, oldCanonical, oldNode }) {
+    const original = this.info.get(oldNode)?.text ?? newSerialized;
+    if (oldCanonical === newCanonical) {
+      return original;
     }
-    const patches = this.patcher.patch_make(oldCanonical, newCanonical);
-    const [patched, applied] = this.patcher.patch_apply(patches, original);
-    if (!applied.every(Boolean)) {
-      return newCanonical;
+    const mapped = this.mapEdit(oldCanonical, newCanonical, original);
+    const reparsed = this.parseBlock(mapped);
+    if (
+      reparsed.length === 1
+      && normalizeCanonicalMarkdown(this.serializeNode(reparsed[0])) === newCanonical
+      && this.nodeText(reparsed[0]) === this.nodeText(newNode)
+    ) {
+      return mapped;
     }
-    const reparsed = this.parseBlock(patched);
-    if (reparsed.length === 1 && this.serializeNode(reparsed[0]) === newCanonical) {
-      return patched;
+    return newSerialized;
+  }
+
+  /** Replays the character edits between two canonical texts at the matching places in `original`. */
+  mapEdit(oldCanonical, newCanonical, original) {
+    const edits = this.differ.diff_main(oldCanonical, newCanonical);
+    const alignment = this.differ.diff_main(oldCanonical, original);
+    const operations = [];
+    let position = 0;
+    for (const [operation, text] of edits) {
+      if (operation === DiffMatchPatch.DIFF_EQUAL) {
+        position += text.length;
+      } else if (operation === DiffMatchPatch.DIFF_DELETE) {
+        operations.push({ from: position, insert: '', to: position + text.length });
+        position += text.length;
+      } else {
+        operations.push({ from: position, insert: text, to: position });
+      }
     }
-    return newCanonical;
+
+    let result = original;
+    for (const { from, insert, to } of operations.reverse()) {
+      const mappedFrom = this.differ.diff_xIndex(alignment, from);
+      const mappedTo = to === from ? mappedFrom : this.differ.diff_xIndex(alignment, to);
+      result = result.slice(0, mappedFrom) + insert + result.slice(Math.max(mappedFrom, mappedTo));
+    }
+    return result;
   }
 }
