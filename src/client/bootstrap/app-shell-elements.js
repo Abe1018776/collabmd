@@ -112,6 +112,7 @@ const ELEMENT_IDS = {
   toolbarSearchButton: 'toolbarSearchBtn',
   toolbarViewToggle: 'toolbarViewToggle',
   userAvatars: 'userAvatars',
+  visualEditorContainer: 'visualEditorContainer',
   userCount: 'userCount',
   vimModeToggleLabel: 'vimModeToggleLabel',
   wrapToggleLabel: 'wrapToggleLabel',

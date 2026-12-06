@@ -86,7 +86,7 @@ function withDom({ isMobile = false } = {}, run) {
   const editorPane = createElement({ width: 500 });
   const previewPane = createElement({ width: 500 });
   const mobileToggleButton = createElement();
-  const viewButtons = ['split', 'editor', 'preview'].map(createButton);
+  const viewButtons = ['visual', 'split', 'editor', 'preview'].map(createButton);
   const unrelatedDiffButton = createButton(undefined);
   unrelatedDiffButton.classList.add('active');
   unrelatedDiffButton.setAttribute('aria-pressed', 'true');
@@ -246,5 +246,59 @@ test('LayoutController coalesces editor measurements and cancels them when switc
     controller.setView('preview');
     t.mock.timers.tick(50);
     assert.equal(measureCount, 1);
+  });
+});
+
+test('LayoutController restores the Page (visual) view and falls back when a file cannot use it', () => {
+  withDom({ isMobile: false }, ({ editorLayout, viewButtons }) => {
+    const controller = new LayoutController({
+      mobileBreakpointQuery: { matches: false },
+      onMeasureEditor: () => {},
+      preferredView: 'visual',
+    });
+
+    controller.initialize();
+    assert.equal(editorLayout.getAttribute('data-view'), 'visual');
+    assert.equal(viewButtons.find((button) => button.dataset.view === 'visual').getAttribute('aria-pressed'), 'true');
+
+    controller.setVisualAvailable(false);
+    assert.equal(editorLayout.getAttribute('data-view'), 'split');
+    assert.equal(controller.preferredView, 'visual');
+
+    controller.setVisualAvailable(true);
+    assert.equal(editorLayout.getAttribute('data-view'), 'visual');
+  });
+});
+
+test('LayoutController keeps a deliberate non-visual view when Page becomes available', () => {
+  withDom({ isMobile: false }, ({ editorLayout }) => {
+    const controller = new LayoutController({
+      mobileBreakpointQuery: { matches: false },
+      onMeasureEditor: () => {},
+      preferredView: 'editor',
+    });
+
+    controller.initialize();
+    controller.setVisualAvailable(true);
+    assert.equal(editorLayout.getAttribute('data-view'), 'editor');
+  });
+});
+
+test('LayoutController mobile edit toggle opens the Page view when it is preferred', () => {
+  withDom({ isMobile: true }, ({ editorLayout, mobileToggleButton }) => {
+    const controller = new LayoutController({
+      mobileBreakpointQuery: { matches: true },
+      onMeasureEditor: () => {},
+      preferredView: 'visual',
+    });
+
+    controller.initialize();
+    assert.equal(editorLayout.getAttribute('data-view'), 'preview');
+    controller.toggleMobileView();
+    assert.equal(editorLayout.getAttribute('data-view'), 'visual');
+    assert.match(mobileToggleButton.innerHTML, /Preview/);
+
+    controller.setVisualAvailable(false);
+    assert.equal(editorLayout.getAttribute('data-view'), 'split');
   });
 });

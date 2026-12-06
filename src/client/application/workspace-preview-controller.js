@@ -189,6 +189,8 @@ export class WorkspacePreviewController {
 
     this.elements.editorFindButton?.classList.toggle('hidden', !isMarkdown);
     this.elements.toolbarViewToggle?.classList.toggle('hidden', isCanvas);
+    this.elements.toolbarViewToggle?.querySelector?.('[data-view="visual"]')?.classList.toggle('hidden', !isMarkdown);
+    this.layoutController.setVisualAvailable?.(isMarkdown);
     this.elements.mobileViewToggle?.classList.toggle('hidden', isCanvas);
     this.elements.toggleWrapButton?.classList.toggle('hidden', isCanvas);
     syncFormatDocumentButton(this.elements.editorFormatButton, filePath, isPlantUml);

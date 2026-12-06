@@ -195,13 +195,21 @@
               <kbd class="toolbar-search-kbd">⌘K</kbd>
             </button>
             <div class="ui-segmented-control view-toggle" id="toolbarViewToggle" role="group" aria-label="View mode">
+              <button class="ui-segmented-btn view-btn" data-view="visual" aria-label="Page view" aria-pressed="false" title="Page view (edit like a document)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+                  <polyline points="14 3 14 9 20 9"></polyline>
+                  <path d="M9 14l2 2 4-4"></path>
+                </svg>
+                <span class="view-btn-label">Page</span>
+              </button>
               <button class="ui-segmented-btn active view-btn" data-view="split" aria-label="Split view" aria-pressed="true" title="Split view">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="3" y="3" width="18" height="18" rx="2"></rect>
                   <line x1="12" y1="3" x2="12" y2="21"></line>
                 </svg>
               </button>
-              <button class="ui-segmented-btn view-btn" data-view="editor" aria-label="Editor only" aria-pressed="false" title="Editor only">
+              <button class="ui-segmented-btn view-btn" data-view="editor" aria-label="Markdown only" aria-pressed="false" title="Markdown only">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="3" y="3" width="18" height="18" rx="2"></rect>
                   <line x1="8" y1="8" x2="16" y2="8"></line>
@@ -508,6 +516,9 @@
 
         <div id="editor-page" class="editor-page hidden">
           <div class="editor-layout" id="editorLayout" data-view="split">
+            <div class="visual-pane" id="visualPane">
+              <div id="visualEditorContainer" class="visual-editor-container" role="region" aria-label="Page editor"></div>
+            </div>
             <div class="editor-pane" id="editorPane">
               <div class="pane-header">
                 <div class="pane-header-meta">
