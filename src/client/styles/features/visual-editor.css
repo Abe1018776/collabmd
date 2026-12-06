@@ -150,10 +150,14 @@
 }
 
 /* Wide tables scroll sideways instead of squeezing words letter by letter. */
-.visual-editor-container .milkdown .tableWrapper {
+.visual-editor-container .milkdown .milkdown-table-block .table-wrapper {
   overflow-x: auto;
 }
 
-.visual-editor-container .milkdown :is(td, th) {
+.visual-editor-container .milkdown .milkdown-table-block table {
+  table-layout: auto;
+}
+
+.visual-editor-container .milkdown .milkdown-table-block :is(td, th) {
   min-width: 140px;
 }
