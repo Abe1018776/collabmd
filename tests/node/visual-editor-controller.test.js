@@ -32,15 +32,17 @@ function createHarness({ filePath = 'notes/plan.md', session = createSession(), 
     }
   }
   const markdownRequests = [];
+  const wikiLinks = [];
   const controller = new VisualEditorController({
     container: { id: 'visualEditorContainer' },
     getCurrentFilePath: () => state.filePath,
     getSession: () => state.session,
     getView: () => state.view,
     loadVisualEditor: async () => FakeEditor,
+    onOpenWikiLink: (target) => wikiLinks.push(target),
     onRequestMarkdownView: (request) => markdownRequests.push(request),
   });
-  return { controller, created, markdownRequests, state };
+  return { controller, created, markdownRequests, state, wikiLinks };
 }
 
 test('mounts the visual editor for a synced Markdown session in Page view', async () => {
@@ -100,4 +102,11 @@ test('forwards Markdown view requests from raw blocks', async () => {
   await controller.sync();
   created[0].options.onRequestMarkdownView({ line: 12 });
   assert.deepEqual(markdownRequests, [{ line: 12 }]);
+});
+
+test('forwards wiki-link opens from the visual editor', async () => {
+  const { controller, created, wikiLinks } = createHarness();
+  await controller.sync();
+  created[0].options.onOpenWikiLink('Rounds/Plan');
+  assert.deepEqual(wikiLinks, ['Rounds/Plan']);
 });

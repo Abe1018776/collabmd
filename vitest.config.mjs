@@ -9,6 +9,7 @@ export default defineConfig({
       '@milkdown/kit/core',
       '@milkdown/kit/preset/commonmark',
       '@milkdown/kit/prose/state',
+      '@milkdown/kit/prose/view',
       '@milkdown/kit/utils',
       'diff-match-patch',
     ],

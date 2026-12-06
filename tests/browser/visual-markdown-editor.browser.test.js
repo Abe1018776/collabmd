@@ -107,6 +107,24 @@ describe('VisualMarkdownEditor', () => {
     expect(ytext.toString()).toBe(SAMPLE.replace('- first\n', '- first item\n'));
   });
 
+  it('shows wiki links as links, opens them on Ctrl+click and keeps their Markdown', async () => {
+    const opened = [];
+    const container = document.createElement('div');
+    document.body.append(container);
+    const ydoc = new Y.Doc();
+    const ytext = ydoc.getText('codemirror');
+    ytext.insert(0, 'See [[Rounds/Plan|the plan]] and [[Inbox]].\n');
+    const editor = new VisualMarkdownEditor({ container, onOpenWikiLink: (target) => opened.push(target), ytext });
+    await editor.mount();
+    editors.push(editor);
+    const links = [...container.querySelectorAll('.visual-wiki-link')];
+    expect(links.map((link) => link.textContent)).toEqual(['the plan', 'Inbox']);
+    links[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, ctrlKey: true }));
+    await userEvent.click(links[0], { modifiers: ['Control'] });
+    expect(opened).toContain('Rounds/Plan');
+    expect(ytext.toString()).toBe('See [[Rounds/Plan|the plan]] and [[Inbox]].\n');
+  });
+
   it('real keyboard typing reaches the Y.Text and keeps the rest of the file', async () => {
     const { editor, ytext } = await mountEditor('# Title\n\nHello\n\n- [ ] task\n');
     const paragraph = editor.view.dom.querySelector('p');

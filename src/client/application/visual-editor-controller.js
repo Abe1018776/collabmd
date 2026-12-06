@@ -13,6 +13,7 @@ export class VisualEditorController {
     getView,
     loadVisualEditor,
     onError = (error) => console.error('[visual-editor]', error),
+    onOpenWikiLink = () => {},
     onRequestMarkdownView = () => {},
   }) {
     this.container = container;
@@ -21,6 +22,7 @@ export class VisualEditorController {
     this.getView = getView;
     this.loadVisualEditor = loadVisualEditor;
     this.onError = onError;
+    this.onOpenWikiLink = onOpenWikiLink;
     this.onRequestMarkdownView = onRequestMarkdownView;
     this.editor = null;
     this.editorSession = null;
@@ -70,6 +72,7 @@ export class VisualEditorController {
     const editor = new VisualEditor({
       container: this.container,
       onError: this.onError,
+      onOpenWikiLink: (target) => this.onOpenWikiLink(target),
       onRequestMarkdownView: (request) => this.onRequestMarkdownView(request),
       ytext: session.ytext,
     });

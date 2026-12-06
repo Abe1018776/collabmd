@@ -8,6 +8,7 @@ import { $node, $prose } from '@milkdown/kit/utils';
 
 import { computeTextChange } from '../../domain/text-diff.js';
 import { VisualBlockSourceModel } from '../../domain/visual-block-source-model.js';
+import { createWikiLinkPlugin } from './wiki-link-decorations.js';
 
 export const RAW_BLOCK_NODE = 'collabmd_raw_block';
 const BRIDGE_ORIGIN = Symbol('collabmd-visual-editor');
@@ -87,6 +88,7 @@ export class VisualMarkdownEditor {
   constructor({
     container,
     onError = (error) => console.error('[visual-editor]', error),
+    onOpenWikiLink = () => {},
     onRequestMarkdownView = () => {},
     placeholder = 'Type / for commands',
     uploadImage = null,
@@ -94,6 +96,7 @@ export class VisualMarkdownEditor {
   }) {
     this.container = container;
     this.onError = onError;
+    this.onOpenWikiLink = onOpenWikiLink;
     this.onRequestMarkdownView = onRequestMarkdownView;
     this.placeholder = placeholder;
     this.uploadImage = uploadImage;
@@ -139,7 +142,10 @@ export class VisualMarkdownEditor {
         },
       }),
     }));
-    this.crepe.editor.use(rawBlockNode).use(nonInclusiveLink).use(bridgePlugin);
+    const wikiLinkPlugin = $prose(() => createWikiLinkPlugin({
+      onOpenWikiLink: (target) => this.onOpenWikiLink(target),
+    }));
+    this.crepe.editor.use(rawBlockNode).use(nonInclusiveLink).use(wikiLinkPlugin).use(bridgePlugin);
     await this.crepe.create();
     if (this.destroyed) {
       await this.crepe.destroy();

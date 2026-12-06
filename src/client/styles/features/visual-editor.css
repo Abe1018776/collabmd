@@ -135,3 +135,25 @@
     padding: var(--space-6) var(--space-4) var(--space-12);
   }
 }
+
+.visual-wiki-link {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--color-primary) 40%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.visual-wiki-link-syntax {
+  color: var(--color-text-faint);
+  font-size: 0.8em;
+}
+
+/* Wide tables scroll sideways instead of squeezing words letter by letter. */
+.visual-editor-container .milkdown .tableWrapper {
+  overflow-x: auto;
+}
+
+.visual-editor-container .milkdown :is(td, th) {
+  min-width: 140px;
+}

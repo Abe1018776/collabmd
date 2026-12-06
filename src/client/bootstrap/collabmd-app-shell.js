@@ -428,6 +428,7 @@ export class CollabMdAppShell {
       getSession: () => this.session,
       getView: () => this.layoutController?.currentView,
       loadVisualEditor: () => this.loadVisualEditorClass(),
+      onOpenWikiLink: (target) => this.wikiLinkFileController.handleWikiLinkClick(target),
       onRequestMarkdownView: ({ line }) => this.openMarkdownViewAtLine(line),
     });
     this.scrollSyncController = new ScrollSyncController({
