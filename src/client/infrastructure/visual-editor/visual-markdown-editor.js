@@ -1,4 +1,6 @@
 import { Crepe } from '@milkdown/crepe';
+import '@milkdown/crepe/theme/common/style.css';
+import '@milkdown/crepe/theme/frame.css';
 import { editorViewCtx, parserCtx, schemaCtx, serializerCtx } from '@milkdown/kit/core';
 import { linkSchema } from '@milkdown/kit/preset/commonmark';
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state';

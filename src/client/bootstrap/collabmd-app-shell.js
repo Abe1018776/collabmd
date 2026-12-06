@@ -43,6 +43,7 @@ import {
 import { TabActivityLock } from '../infrastructure/tab-activity-lock.js';
 import { vaultApiClient } from '../infrastructure/vault-api-client.js';
 import { WebMcpToolRegistry } from '../infrastructure/webmcp-tool-registry.js';
+import { VisualEditorController } from '../application/visual-editor-controller.js';
 import { bindAppShellElements } from './app-shell-elements.js';
 import { createLazyLobbyPresence, createLazyWorkspaceSyncClient } from './lazy-collab-clients.js';
 import { AgentConnectionController } from '../presentation/agent-connection-controller.js';
@@ -368,7 +369,7 @@ export class CollabMdAppShell {
       getFileList: () => this.fileExplorer.flatDocumentFiles,
       getPreviewVisible: () => (
         Boolean(this._staticPreviewDocument)
-        || this.layoutController?.currentView !== 'editor'
+        || (this.layoutController?.currentView !== 'editor' && this.layoutController?.currentView !== 'visual')
       ),
       getTheme: () => this.themeController?.getTheme?.() ?? 'dark',
       getWikiLinkAutoCreate: () => this.runtimeConfig.wikiLinkAutoCreate !== false,
@@ -408,17 +409,26 @@ export class CollabMdAppShell {
     });
     this.themeController = new ThemeController({ onChange: (theme) => this.handleThemeChange(theme) });
     this.layoutController = new LayoutController({
-      preferredView: this.preferences.getViewMode() || 'split',
+      preferredView: this.preferences.getViewMode() || 'visual',
       mobileBreakpointQuery: this.mobileBreakpointQuery,
       onMeasureEditor: () => this.session?.requestMeasure(),
       onPreferredViewChange: (view) => this.preferences.setViewMode(view),
       onViewChange: () => {
+        void this.visualEditorController?.sync();
         if (!this.currentFilePath && !this._staticPreviewDocument) {
           return;
         }
         this.previewRenderer.queueRender();
       },
       onViewRequest: (view) => this.handleLayoutViewRequest(view),
+    });
+    this.visualEditorController = new VisualEditorController({
+      container: this.elements.visualEditorContainer,
+      getCurrentFilePath: () => this.currentFilePath,
+      getSession: () => this.session,
+      getView: () => this.layoutController?.currentView,
+      loadVisualEditor: () => this.loadVisualEditorClass(),
+      onRequestMarkdownView: ({ line }) => this.openMarkdownViewAtLine(line),
     });
     this.scrollSyncController = new ScrollSyncController({
       getEditorLineNumber: () => this.session?.getTopVisibleLineNumber(0.35) ?? 1,
@@ -597,6 +607,7 @@ export class CollabMdAppShell {
         this.outlineController.cleanup();
         this.followedCursorSignature = '';
         clearTimeout(this._backlinkRefreshTimer);
+        void this.visualEditorController.sync();
       },
       createEditorSession: (EditorSession, options) => new EditorSession({
         editorContainer: this.elements.editorContainer,
@@ -691,6 +702,7 @@ export class CollabMdAppShell {
       onSessionAssigned: (session) => {
         this.session = session;
         this.commentUi.attachSession(session);
+        void this.visualEditorController.sync();
       },
       onRenderDrawioPreview: (filePath) => this.workspacePreviewController.renderDrawioFilePreview(filePath),
       onRenderBasePreview: (filePath) => this.renderBaseFilePreview(filePath),
@@ -795,6 +807,17 @@ export class CollabMdAppShell {
   set session(value) {
     this._session = value;
     void this.webMcpTools?.refresh();
+  }
+
+  loadVisualEditorClass() {
+    this._visualEditorModulePromise ??= import('../infrastructure/visual-editor/visual-markdown-editor.js')
+      .then((module) => module.VisualMarkdownEditor);
+    return this._visualEditorModulePromise;
+  }
+
+  openMarkdownViewAtLine(line) {
+    this.layoutController.setView('editor', { persist: false });
+    requestAnimationFrame(() => this.session?.scrollToLine(line, 0.2));
   }
 
   loadEditorSessionClass() {

@@ -1,3 +1,5 @@
+const VIEW_MODES = new Set(['editor', 'preview', 'split', 'visual']);
+
 export class LayoutController {
   constructor({
     mobileBreakpointQuery = window.matchMedia('(max-width: 768px)'),
@@ -13,9 +15,9 @@ export class LayoutController {
     this.onPreferredViewChange = onPreferredViewChange;
     this.onViewChange = onViewChange;
     this.onViewRequest = onViewRequest;
-    this.preferredView = preferredView === 'editor' || preferredView === 'preview' || preferredView === 'split'
-      ? preferredView
-      : 'split';
+    this.preferredView = VIEW_MODES.has(preferredView) ? preferredView : 'split';
+    // The Page (visual) view only exists for Markdown files; others fall back to split.
+    this.visualAvailable = true;
     this.mobileShowsEditor = !this.isMobileViewport();
     this.currentView = this.mobileShowsEditor ? this.preferredView : 'preview';
     this.editorLayout = document.getElementById('editorLayout');
@@ -73,12 +75,34 @@ export class LayoutController {
     this.updateResizerValue();
   }
 
+  resolveView(view) {
+    return view === 'visual' && !this.visualAvailable ? 'split' : view;
+  }
+
+  getEditView() {
+    return this.resolveView(this.preferredView === 'visual' ? 'visual' : 'split');
+  }
+
   restorePreferredView() {
     const nextView = this.isMobileViewport()
-      ? (this.mobileShowsEditor ? 'split' : 'preview')
-      : this.preferredView;
+      ? (this.mobileShowsEditor ? this.getEditView() : 'preview')
+      : this.resolveView(this.preferredView);
 
     this.applyView(nextView);
+  }
+
+  setVisualAvailable(available) {
+    this.visualAvailable = Boolean(available);
+    if (!this.visualAvailable && this.currentView === 'visual') {
+      this.applyView('split');
+      return;
+    }
+    if (this.visualAvailable && this.currentView === 'split' && this.getEditView() === 'visual') {
+      const showsEditor = this.isMobileViewport() ? this.mobileShowsEditor : true;
+      if (showsEditor) {
+        this.applyView('visual');
+      }
+    }
   }
 
   applyView(view) {
@@ -109,7 +133,7 @@ export class LayoutController {
 
   toggleMobileView() {
     const nextShowsEditor = this.currentView === 'preview';
-    const nextView = nextShowsEditor ? 'split' : 'preview';
+    const nextView = nextShowsEditor ? this.getEditView() : 'preview';
     if (this.onViewRequest?.(nextView) === false) {
       return;
     }

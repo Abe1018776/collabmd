@@ -38,6 +38,17 @@ test('BrowserPreferencesPort stores editor view mode only for known values', () 
 
   preferences.setViewMode('tabs');
   assert.equal(preferences.getViewMode(), 'editor');
+
+  preferences.setViewMode('visual');
+  assert.equal(preferences.getViewMode(), 'visual');
+});
+
+test('BrowserPreferencesPort ignores view modes stored before the Page view existed', () => {
+  const storage = createStorage();
+  storage.setItem('collabmd-editor-view-mode', 'split');
+  const preferences = new BrowserPreferencesPort({ storage });
+
+  assert.equal(preferences.getViewMode(), null);
 });
 
 test('BrowserPreferencesPort keeps recent files newest-first and bounded', () => {

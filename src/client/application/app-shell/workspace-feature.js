@@ -5,6 +5,7 @@ import {
   isDrawioFilePath,
   isExcalidrawFilePath,
   isImageAttachmentFilePath,
+  isMarkdownFilePath,
   isMermaidFilePath,
   isPdfFilePath,
   isPlantUmlFilePath,
@@ -78,6 +79,7 @@ export const workspaceFeature = {
   },
 
   handleLayoutViewRequest(view) {
+    if (view === 'visual' && !isMarkdownFilePath(this.currentFilePath)) return false;
     if (this.isCanvasFile?.(this.currentFilePath)) return view === 'preview';
     if (!this.currentFilePath || !this.isDrawioFile(this.currentFilePath)) {
       return true;

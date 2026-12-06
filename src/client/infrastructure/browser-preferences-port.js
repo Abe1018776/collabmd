@@ -1,5 +1,5 @@
 const MAX_RECENT_FILES = 20;
-const VIEW_MODES = new Set(['editor', 'preview', 'split']);
+const VIEW_MODES = new Set(['editor', 'preview', 'split', 'visual']);
 const KEYS = {
   cursorNames: 'collabmd-editor-cursor-names',
   fileTreeShowExtensions: 'collabmd-file-tree-show-extensions',
@@ -7,7 +7,8 @@ const KEYS = {
   recentFiles: 'collabmd-recent-files',
   sidebarVisible: 'collabmd-sidebar-visible',
   userName: 'collabmd-user-name',
-  viewMode: 'collabmd-editor-view-mode',
+  // v2: preferences stored before the Page (visual) view existed are ignored, so it becomes the default.
+  viewMode: 'collabmd-editor-view-mode-v2',
   vimMode: 'collabmd-editor-vim-mode',
 };
 
